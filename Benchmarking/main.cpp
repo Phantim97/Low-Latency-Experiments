@@ -11,16 +11,15 @@ static void BM_generate_sample_data(benchmark::State& state)
 	//	ScopedTimer<std::chrono::milliseconds> st;
 	for (benchmark::State::StateIterator::Value _ : state)
 	{
-		const int sz = state.range(0);
+		const int sz = static_cast<int>(state.range(0));
 		std::vector<double> a(sz);
 
 		constexpr double lower_bound = 0;
 		constexpr double upper_bound = 10000;
-		const std::uniform_real_distribution<double> unif(lower_bound, upper_bound);
+		std::uniform_real_distribution<double> unif(lower_bound, upper_bound);
 		std::default_random_engine re;
 
-		//#pragma omp parallel for (shared:a)
-		for (int i = 0; i < a.size(); i++)
+		for (int i = 0; i < sz; i++)
 		{
 			a[i] = unif(re);
 		}
@@ -32,18 +31,22 @@ static void BM_generate_sample_data_parallel(benchmark::State& state)
 	for (benchmark::State::StateIterator::Value _ : state)
 	{
 		omp_set_num_threads(8);
-		const int sz = state.range(0);
+		const int sz = static_cast<int>(state.range(0));
 		std::vector<double> a(sz);
 
 		constexpr double lower_bound = 0;
 		constexpr double upper_bound = 10000;
-		const std::uniform_real_distribution<double> unif(lower_bound, upper_bound);
-		std::default_random_engine re;
 
-		#pragma omp parallel for (shared:a)
-		for (int i = 0; i < a.size(); i++)
+		#pragma omp parallel
 		{
-			a[i] = unif(re);
+			std::uniform_real_distribution<double> unif(lower_bound, upper_bound);
+			std::default_random_engine re(omp_get_thread_num() + 1); //one per thread, each with its own numbers
+
+			#pragma omp for
+			for (int i = 0; i < sz; i++)
+			{
+				a[i] = unif(re);
+			}
 		}
 	}
 }
